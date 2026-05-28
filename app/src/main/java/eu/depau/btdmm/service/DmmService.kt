@@ -27,6 +27,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import android.util.Log
+import androidx.annotation.RequiresPermission
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.core.util.Consumer
@@ -63,7 +64,7 @@ class DmmService : Service() {
     private val _lastMeasurement = MutableStateFlow<DmmMeasurement?>(null)
     val lastMeasurement: StateFlow<DmmMeasurement?> = _lastMeasurement
 
-    private val _statusMessage = MutableStateFlow("Service started")
+    private val _statusMessage = LogStateFlow("Service started")
     val statusMessage: StateFlow<String> = _statusMessage
 
     // Reconnection & execution control flags
@@ -87,6 +88,7 @@ class DmmService : Service() {
 
     // Scan callback for DMM
     private val dmmScanCallback = object : ScanCallback() {
+        @RequiresPermission(allOf = [Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN])
         override fun onScanResult(callbackType: Int, result: ScanResult) {
             val device = result.device
             val name = if (hasPermission(Manifest.permission.BLUETOOTH_CONNECT)) {
@@ -112,6 +114,7 @@ class DmmService : Service() {
 
     // GATT Callback for DMM
     private val dmmGattCallback = object : BluetoothGattCallback() {
+        @RequiresPermission(Manifest.permission.BLUETOOTH_CONNECT)
         override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
             Log.d(TAG, "DMM GATT state change: status=$status, newState=$newState")
             if (status != BluetoothGatt.GATT_SUCCESS) {
@@ -140,6 +143,7 @@ class DmmService : Service() {
             }
         }
 
+        @RequiresPermission(Manifest.permission.BLUETOOTH_CONNECT)
         override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) {
             Log.d(TAG, "DMM services discovered: status=$status")
             if (status != BluetoothGatt.GATT_SUCCESS) {
@@ -203,8 +207,15 @@ class DmmService : Service() {
         initializeActiveLookSdk()
     }
 
+    @RequiresPermission(allOf = [Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT])
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        Log.d(TAG, "onStartCommand service")
+        Log.d(TAG, "onStartCommand service: action=${intent?.action}")
+        if (intent?.action == ACTION_DISCONNECT) {
+            disconnectDmm()
+            disconnectGlasses()
+            stopSelf()
+            return START_NOT_STICKY
+        }
         // FGS is started when connection is initiated and permissions are guaranteed to be present.
         return START_STICKY
     }
@@ -214,6 +225,7 @@ class DmmService : Service() {
         return binder
     }
 
+    @RequiresPermission(allOf = [Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT])
     override fun onDestroy() {
         super.onDestroy()
         Log.d(TAG, "onDestroy service")
@@ -232,6 +244,7 @@ class DmmService : Service() {
         startDmmScan()
     }
 
+    @RequiresPermission(allOf = [Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN])
     fun disconnectDmm() {
         shouldDmmBeConnected = false
         _statusMessage.value = "DMM disconnected manually"
@@ -274,6 +287,7 @@ class DmmService : Service() {
         }
     }
 
+    @RequiresPermission(Manifest.permission.BLUETOOTH_SCAN)
     private fun stopDmmScan() {
         if (!isDmmScanning) return
         Log.d(TAG, "Stopping DMM BLE Scan")
@@ -311,6 +325,7 @@ class DmmService : Service() {
         }
     }
 
+    @RequiresPermission(Manifest.permission.BLUETOOTH_CONNECT)
     private fun disconnectDmmGatt() {
         val gatt = dmmGatt
         if (gatt != null) {
@@ -326,6 +341,7 @@ class DmmService : Service() {
         }
     }
 
+    @RequiresPermission(Manifest.permission.BLUETOOTH_CONNECT)
     private fun handleDmmDisconnect(gatt: BluetoothGatt) {
         try {
             if (hasPermission(Manifest.permission.BLUETOOTH_CONNECT)) {
@@ -354,12 +370,12 @@ class DmmService : Service() {
         if (!shouldDmmBeConnected) return
         _dmmState.value = ConnectionState.SCANNING
         handler.removeCallbacksAndMessages(DMM_RECONNECT_TOKEN)
-        handler.postDelayed({
+        handler.postAtTime({
             if (shouldDmmBeConnected && dmmGatt == null) {
                 Log.d(TAG, "Retrying DMM Scan & Connection...")
                 startDmmScan()
             }
-        }, DMM_RECONNECT_TOKEN, 5000L)
+        }, DMM_RECONNECT_TOKEN, android.os.SystemClock.uptimeMillis() + 5000L)
     }
 
     private fun findDmmCharacteristic(gatt: BluetoothGatt): BluetoothGattCharacteristic? {
@@ -574,12 +590,12 @@ class DmmService : Service() {
         if (!shouldGlassesBeConnected) return
         _glassesState.value = ConnectionState.SCANNING
         handler.removeCallbacksAndMessages(GLASSES_RECONNECT_TOKEN)
-        handler.postDelayed({
+        handler.postAtTime({
             if (shouldGlassesBeConnected && connectedGlasses == null) {
                 Log.d(TAG, "Retrying Glasses Scan & Connection...")
                 startGlassesScan()
             }
-        }, GLASSES_RECONNECT_TOKEN, 5000L)
+        }, GLASSES_RECONNECT_TOKEN, android.os.SystemClock.uptimeMillis() + 5000L)
     }
 
     private fun sendMeasurementToGlasses(measurement: DmmMeasurement) {
@@ -605,49 +621,89 @@ class DmmService : Service() {
             glasses.color(0x0F.toByte())
 
             // Draw a temporary border around the screen (inset by 2 pixels to prevent edge clipping)
-            glasses.rect(2.toShort(), 2.toShort(), 301.toShort(), 253.toShort())
-
-            // Draw premium separating line between top status and bottom measurement
-            glasses.line(10.toShort(), 130.toShort(), 293.toShort(), 130.toShort())
-
-            // 1. Format value and unit
-            val unitStr = measurement.valueUnit ?: ""
-            val valStr = "${measurement.displayedValue} $unitStr".trim()
-
-            // 2. Format additional icons (AC/DC, Auto, etc.)
-            val iconList = mutableListOf<String>()
-            for (icon in measurement.displayedIcons) {
-                if (icon.label == "AC" || icon.label == "DC" || icon.label == "AUTO" || icon.label == "HOLD") {
-                    iconList.add(icon.label)
-                }
+            if (SHOW_DEBUG_BORDER) {
+                glasses.rect(2.toShort(), 2.toShort(), 301.toShort(), 253.toShort())
             }
+
+            val rawVal = measurement.displayedValue.trim()
+            val unitStr = (measurement.valueUnit ?: "").replace("Ω", "Ohm").trim()
+
+            // 1. Format active icons (AC/DC, Auto, etc.)
+            val targetLabels =
+                listOf("AC", "DC", "AUTO", "HOLD", "BUZZ", "DIODE", "MAX", "MIN", "BATT")
+            val iconList = measurement.displayedIcons
+                .map { it.label }
+                .filter { it in targetLabels }
             val statusStr = iconList.joinToString(" ")
 
-            // Estimate widths and calculate X start coordinates
-            // (inverted X axis: left is 303, right is 0, center is 152)
-            val valWidth = estimateTextWidth(valStr, 64)
-            val valStartX = (152 + valWidth / 2).coerceIn(0, 303).toShort()
+            // Determine if this is a negative number (to stabilize sign position)
+            val isNegativeNumber = rawVal.startsWith("-") && rawVal.any { it.isDigit() }
 
-            // Draw value in a very large custom font (0x03 is 64px height)
-            glasses.txt(
-                valStartX,
-                90.toShort(),
-                Rotation.TOP_LR,
-                0x03.toByte(), // Very Large Font (64px)
-                0xFF.toByte(), // Max Brightness
-                valStr
-            )
+            if (isNegativeNumber) {
+                val cleanVal = rawVal.substring(1)
+                val valWidth = estimateTextWidth(cleanVal, 64)
+                val valStartX = (152 + valWidth / 2).coerceIn(0, 303).toShort()
 
-            // Draw mode status in a medium font (0x0A) centered in the top half
+                // Draw clean numeric value using custom font 0x03 (height 64)
+                glasses.txt(
+                    valStartX,
+                    145.toShort(), // Moved up (centered at 128 + offset)
+                    Rotation.TOP_LR,
+                    0x03.toByte(), // Custom font (64px)
+                    0xFF.toByte(),
+                    cleanVal
+                )
+
+                // Draw minus sign separately at fixed location to the left
+                val minusWidth = estimateTextWidth("-", 64)
+                val minusStartX = (valStartX + minusWidth).coerceIn(0, 303).toShort()
+                glasses.txt(
+                    minusStartX,
+                    145.toShort(),
+                    Rotation.TOP_LR,
+                    0x03.toByte(),
+                    0xFF.toByte(),
+                    "-"
+                )
+            } else {
+                // Positive number or text display (Auto, EF, ---, OL): draw centered as single string using 0x03 (height 64)
+                val valWidth = estimateTextWidth(rawVal, 64)
+                val valStartX = (152 + valWidth / 2).coerceIn(0, 303).toShort()
+
+                glasses.txt(
+                    valStartX,
+                    145.toShort(),
+                    Rotation.TOP_LR,
+                    0x03.toByte(), // Custom font (64px)
+                    0xFF.toByte(),
+                    rawVal
+                )
+            }
+
+            // 2. Draw unit below the numbers using smaller font (0x00 - height 24)
+            if (unitStr.isNotEmpty()) {
+                val unitWidth = estimateTextWidth(unitStr, 24)
+                val unitStartX = (152 + unitWidth / 2).coerceIn(0, 303).toShort()
+                glasses.txt(
+                    unitStartX,
+                    60.toShort(), // Below center
+                    Rotation.TOP_LR,
+                    0x00.toByte(), // Built-in font (24px)
+                    0xFF.toByte(),
+                    unitStr
+                )
+            }
+
+            // 3. Draw active icons (status) above the numbers using smaller font (0x00 - height 24)
             if (statusStr.isNotEmpty()) {
-                val statusWidth = estimateTextWidth(statusStr, 20)
+                val statusWidth = estimateTextWidth(statusStr, 24)
                 val statusStartX = (152 + statusWidth / 2).coerceIn(0, 303).toShort()
                 glasses.txt(
                     statusStartX,
-                    200.toShort(),
+                    230.toShort(), // Above center
                     Rotation.TOP_LR,
-                    0x0A.toByte(), // Medium Font
-                    0xFF.toByte(), // Max Brightness
+                    0x00.toByte(), // Built-in font (24px)
+                    0xFF.toByte(),
                     statusStr
                 )
             }
@@ -768,6 +824,16 @@ class DmmService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
+        val disconnectIntent = Intent(this, DmmService::class.java).apply {
+            action = ACTION_DISCONNECT
+        }
+        val disconnectPendingIntent = PendingIntent.getService(
+            this,
+            1,
+            disconnectIntent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
         val glassesText = when (_glassesState.value) {
             ConnectionState.CONNECTED -> "Glasses Connected"
             ConnectionState.CONNECTING -> "Glasses Connecting..."
@@ -785,9 +851,15 @@ class DmmService : Service() {
             .setContentIntent(pendingIntent)
             .setOnlyAlertOnce(true)
             .setOngoing(true)
+            .addAction(
+                android.R.drawable.ic_menu_close_clear_cancel,
+                "Disconnect",
+                disconnectPendingIntent
+            )
             .build()
     }
 
+    @RequiresPermission(allOf = [Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN])
     private fun cleanup() {
         stopDmmScan()
         disconnectDmmGatt()
@@ -845,5 +917,43 @@ class DmmService : Service() {
 
         private val DMM_RECONNECT_TOKEN = Any()
         private val GLASSES_RECONNECT_TOKEN = Any()
+
+        // Feature flags and service actions
+        const val ACTION_DISCONNECT = "eu.depau.btdmm.action.DISCONNECT"
+        private const val SHOW_DEBUG_BORDER = false
     }
 }
+
+class LogStateFlow(initial: String) : kotlinx.coroutines.flow.StateFlow<String> {
+    private val _flow = kotlinx.coroutines.flow.MutableStateFlow(initial)
+    private val logLines = mutableListOf<String>()
+
+    init {
+        val time =
+            java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date())
+        logLines.add("[$time] $initial")
+        _flow.value = logLines.joinToString("\n")
+    }
+
+    override var value: String
+        get() = _flow.value
+        set(newValue) {
+            val time =
+                java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date())
+            val formatted = "[$time] $newValue"
+            logLines.add(formatted)
+            if (logLines.size > 30) {
+                logLines.removeAt(0)
+            }
+            _flow.value = logLines.joinToString("\n")
+        }
+
+    override val replayCache: List<String>
+        get() = _flow.replayCache
+
+    override suspend fun collect(collector: kotlinx.coroutines.flow.FlowCollector<String>): Nothing {
+        _flow.collect(collector)
+        throw AssertionError("collect on LogStateFlow should never return")
+    }
+}
+

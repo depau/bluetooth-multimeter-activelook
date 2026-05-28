@@ -1,6 +1,5 @@
 package eu.depau.btdmm.protocol
 
-import java.lang.Integer
 
 object DmmParser {
     private val XOR_KEY = byteArrayOf(

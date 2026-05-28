@@ -112,7 +112,7 @@ class MainActivity : ComponentActivity() {
             BluetoothMultimeterTheme {
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
-                    containerColor = Color(0xFF0F172A)
+                    containerColor = MaterialTheme.colorScheme.background
                 ) { innerPadding ->
                     Box(
                         modifier = Modifier
@@ -196,57 +196,57 @@ fun PermissionScreen(onRequestPermissions: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp),
+            .padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
         Box(
             modifier = Modifier
-                .size(96.dp)
-                .background(Color(0xFF334155).copy(alpha = 0.3f), RoundedCornerShape(24.dp))
-                .border(1.dp, Color(0xFF475569), RoundedCornerShape(24.dp)),
+                .size(80.dp)
+                .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(24.dp))
+                .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f), RoundedCornerShape(24.dp)),
             contentAlignment = Alignment.Center
         ) {
-            Text(
-                text = "⚡",
-                fontSize = 48.sp
-            )
+            Text(text = "⚡", fontSize = 38.sp)
         }
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Text(
-            text = "Bluetooth DMM Viewer",
-            fontSize = 24.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color.White,
-            textAlign = TextAlign.Center
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Text(
-            text = "This application requires Bluetooth scanning, connecting, and notification permissions to stream readings from your digital multimeter and optional ActiveLook AR glasses.",
-            fontSize = 15.sp,
-            color = Color(0xFF94A3B8),
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 16.dp)
-        )
 
         Spacer(modifier = Modifier.height(32.dp))
 
+        Text(
+            text = "Multimeter Dashboard",
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Black,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Text(
+            text = "Stream real-time telemetry from your digital multimeter directly to your phone and ActiveLook AR glasses. Permissions are required for Bluetooth scanning and background updates.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 8.dp)
+        )
+
+        Spacer(modifier = Modifier.height(48.dp))
+
         Button(
             onClick = onRequestPermissions,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFF3B82F6),
-                contentColor = Color.White
-            ),
-            shape = RoundedCornerShape(12.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(50.dp)
+                .height(56.dp),
+            shape = RoundedCornerShape(28.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            )
         ) {
-            Text(text = "Grant Permissions", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(
+                text = "Get Started",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold
+            )
         }
     }
 }
@@ -259,9 +259,17 @@ fun MainScreen(dmmService: DmmService?, isBound: Boolean) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            CircularProgressIndicator(color = Color(0xFF3B82F6))
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(text = "Initializing Background Service...", color = Color(0xFF94A3B8), fontSize = 14.sp)
+            CircularProgressIndicator(
+                color = MaterialTheme.colorScheme.primary,
+                strokeWidth = 3.dp,
+                modifier = Modifier.size(48.dp)
+            )
+            Spacer(modifier = Modifier.height(24.dp))
+            Text(
+                text = "Initializing telemetry bridge...",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
+            )
         }
         return
     }
@@ -275,28 +283,22 @@ fun MainScreen(dmmService: DmmService?, isBound: Boolean) {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
-        // App header
         AppHeader()
 
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // Main Multimeter LCD Display Panel
         MultimeterLcd(measurement = measurement, dmmState = dmmState)
 
-        Spacer(modifier = Modifier.height(24.dp))
-
-        // Device Connection Cards
+        // Device Connection Grid
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Box(modifier = Modifier.weight(1f)) {
                 ConnectionCard(
-                    title = "Digital Multimeter",
-                    subtitle = "Model: Auto DMM",
+                    title = "Multimeter",
+                    subtitle = "Model: BLE DMM",
                     state = dmmState,
                     onConnect = { dmmService.connectDmm() },
                     onDisconnect = { dmmService.disconnectDmm() }
@@ -304,8 +306,8 @@ fun MainScreen(dmmService: DmmService?, isBound: Boolean) {
             }
             Box(modifier = Modifier.weight(1f)) {
                 ConnectionCard(
-                    title = "ActiveLook Glasses",
-                    subtitle = "AR HUD Display",
+                    title = "AR HUD",
+                    subtitle = "ActiveLook Glasses",
                     state = glassesState,
                     onConnect = { dmmService.connectGlasses() },
                     onDisconnect = { dmmService.disconnectGlasses() }
@@ -313,33 +315,22 @@ fun MainScreen(dmmService: DmmService?, isBound: Boolean) {
             }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
-
-        // Console Log Output
         ConsoleLog(message = statusMessage)
     }
 }
 
 @Composable
 fun AppHeader() {
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(top = 8.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .size(8.dp)
-                .background(Color(0xFF10B981), RoundedCornerShape(4.dp))
-        )
-        Spacer(modifier = Modifier.width(8.dp))
         Text(
-            text = "BT DMM DASHBOARD",
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color(0xFF64748B),
-            letterSpacing = 2.sp
+            text = "Multimeter viewer",
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Black,
+            color = MaterialTheme.colorScheme.primary
         )
     }
 }
@@ -350,97 +341,53 @@ fun MultimeterLcd(measurement: DmmMeasurement?, dmmState: DmmService.ConnectionS
     val isConnected = dmmState == DmmService.ConnectionState.CONNECTED
     val isDmmActive = isConnected && measurement != null
 
-    val displayValue = if (isDmmActive) measurement!!.displayedValue else "---"
+    val displayValue = if (isDmmActive) {
+        val raw = measurement.displayedValue
+        val isNumeric = raw.any { it.isDigit() }
+        if (isNumeric && !raw.startsWith("-")) " $raw" else raw
+    } else {
+        "  --- "
+    }
     val displayUnit = if (isDmmActive) measurement!!.valueUnit ?: "" else ""
 
-    // LCD background panel
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(240.dp)
-            .border(
-                BorderStroke(1.dp, Color(0xFF334155).copy(alpha = 0.5f)),
-                RoundedCornerShape(24.dp)
-            ),
-        shape = RoundedCornerShape(24.dp),
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(
-            containerColor = Color(0xFF090D16)
+            containerColor = Color(0xFF090D16) // OLED black display background
         ),
+        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
     ) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.SpaceBetween
+                .fillMaxWidth()
+                .padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            // Top Row of active LCD icons/badges
+            // Badges FlowRow
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                // AUTO badge
-                LcdIconBadge(
-                    label = "AUTO",
-                    isActive = isDmmActive && measurement!!.displayedIcons.contains(DisplayIcon.Auto),
-                    activeColor = Color(0xFF10B981) // Green
-                )
-                // HOLD badge
-                LcdIconBadge(
-                    label = "HOLD",
-                    isActive = isDmmActive && measurement!!.displayedIcons.contains(DisplayIcon.Hold),
-                    activeColor = Color(0xFFF59E0B) // Amber/Orange
-                )
-                // AC badge
-                LcdIconBadge(
-                    label = "AC",
-                    isActive = isDmmActive && measurement!!.displayedIcons.contains(DisplayIcon.AC),
-                    activeColor = Color(0xFF3B82F6) // Blue
-                )
-                // DC badge
-                LcdIconBadge(
-                    label = "DC",
-                    isActive = isDmmActive && measurement!!.displayedIcons.contains(DisplayIcon.DC),
-                    activeColor = Color(0xFF8B5CF6) // Violet
-                )
-                // BUZZ badge
-                LcdIconBadge(
-                    label = "BUZZ",
-                    isActive = isDmmActive && measurement!!.displayedIcons.contains(DisplayIcon.Buzz),
-                    activeColor = Color(0xFF06B6D4) // Cyan
-                )
-                // DIODE badge
-                LcdIconBadge(
-                    label = "DIODE",
-                    isActive = isDmmActive && measurement!!.displayedIcons.contains(DisplayIcon.Diode),
-                    activeColor = Color(0xFF14B8A6) // Teal
-                )
-                // MAX badge
-                LcdIconBadge(
-                    label = "MAX",
-                    isActive = isDmmActive && measurement!!.displayedIcons.contains(DisplayIcon.Max),
-                    activeColor = Color(0xFFEF4444) // Red
-                )
-                // MIN badge
-                LcdIconBadge(
-                    label = "MIN",
-                    isActive = isDmmActive && measurement!!.displayedIcons.contains(DisplayIcon.Min),
-                    activeColor = Color(0xFF3B82F6) // Blue
-                )
-                // BATT badge
-                LcdIconBadge(
-                    label = "BATT",
-                    isActive = isDmmActive && measurement!!.displayedIcons.contains(DisplayIcon.LowBattery),
-                    activeColor = Color(0xFFEF4444) // Red
-                )
+                val activeIcons = if (isDmmActive) measurement!!.displayedIcons else emptyList()
+                LcdIconBadge("AUTO", activeIcons.contains(DisplayIcon.Auto), Color(0xFF10B981))
+                LcdIconBadge("HOLD", activeIcons.contains(DisplayIcon.Hold), Color(0xFFF59E0B))
+                LcdIconBadge("AC", activeIcons.contains(DisplayIcon.AC), Color(0xFF3B82F6))
+                LcdIconBadge("DC", activeIcons.contains(DisplayIcon.DC), Color(0xFF8B5CF6))
+                LcdIconBadge("BUZZ", activeIcons.contains(DisplayIcon.Buzz), Color(0xFF06B6D4))
+                LcdIconBadge("DIODE", activeIcons.contains(DisplayIcon.Diode), Color(0xFF14B8A6))
+                LcdIconBadge("MAX", activeIcons.contains(DisplayIcon.Max), Color(0xFFEF4444))
+                LcdIconBadge("MIN", activeIcons.contains(DisplayIcon.Min), Color(0xFF3B82F6))
+                LcdIconBadge("BATT", activeIcons.contains(DisplayIcon.LowBattery), Color(0xFFEF4444))
             }
 
-            // Big measurement numerical display
+            // Numeric display Row
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f),
+                    .height(96.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Row(
@@ -448,23 +395,23 @@ fun MultimeterLcd(measurement: DmmMeasurement?, dmmState: DmmService.ConnectionS
                     horizontalArrangement = Arrangement.Center
                 ) {
                     val digitsColor = if (isDmmActive) {
-                        if (measurement.displayedIcons.contains(DisplayIcon.AC)) Color(0xFF00E5FF) // Cyber Cyan for AC
-                        else Color(0xFFFFB300) // Amber Yellow for DC / Ohms
+                        if (measurement!!.displayedIcons.contains(DisplayIcon.AC)) Color(0xFF00E5FF)
+                        else Color(0xFFFFB300)
                     } else {
-                        Color(0xFF334155) // Dim Gray
+                        Color(0xFF1E293B)
                     }
 
                     Text(
                         text = displayValue,
                         style = TextStyle(
                             fontFamily = FontFamily.Monospace,
-                            fontSize = 54.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontSize = 60.sp,
+                            fontWeight = FontWeight.Black,
                             color = digitsColor,
                             shadow = if (isDmmActive) Shadow(
-                                color = digitsColor.copy(alpha = 0.6f),
+                                color = digitsColor.copy(alpha = 0.5f),
                                 offset = Offset(0f, 0f),
-                                blurRadius = 14f
+                                blurRadius = 16f
                             ) else null
                         )
                     )
@@ -476,34 +423,45 @@ fun MultimeterLcd(measurement: DmmMeasurement?, dmmState: DmmService.ConnectionS
                             style = TextStyle(
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = 32.sp,
-                                fontWeight = FontWeight.SemiBold,
+                                fontWeight = FontWeight.Bold,
                                 color = digitsColor,
                                 shadow = if (isDmmActive) Shadow(
-                                    color = digitsColor.copy(alpha = 0.5f),
+                                    color = digitsColor.copy(alpha = 0.4f),
                                     offset = Offset(0f, 0f),
-                                    blurRadius = 10f
-                               ) else null
+                                    blurRadius = 12f
+                                ) else null
                             ),
-                            modifier = Modifier.padding(bottom = 6.dp)
+                            modifier = Modifier.padding(bottom = 8.dp)
                         )
                     }
                 }
             }
 
-            // DMM Connection Footer inside LCD
+            // Separator Line
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(Color(0xFF1E293B))
+            )
+
+            // Status bar
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (isDmmActive) "AUTO RANGE ACTIVE" else "DMM STANDBY",
-                    fontSize = 10.sp,
+                    text = if (isDmmActive) "TELEMETRY LIVE" else "BRIDGE STANDBY",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.ExtraBold,
                     color = Color(0xFF475569),
-                    fontWeight = FontWeight.Bold,
                     letterSpacing = 1.sp
                 )
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     val dotColor = when (dmmState) {
                         DmmService.ConnectionState.CONNECTED -> Color(0xFF10B981)
                         DmmService.ConnectionState.CONNECTING, DmmService.ConnectionState.SCANNING -> Color(0xFFF59E0B)
@@ -511,15 +469,14 @@ fun MultimeterLcd(measurement: DmmMeasurement?, dmmState: DmmService.ConnectionS
                     }
                     Box(
                         modifier = Modifier
-                            .size(6.dp)
-                            .background(dotColor, RoundedCornerShape(3.dp))
+                            .size(8.dp)
+                            .background(dotColor, RoundedCornerShape(4.dp))
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = dmmState.name,
-                        fontSize = 10.sp,
-                        color = Color(0xFF94A3B8),
-                        fontWeight = FontWeight.SemiBold
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF64748B)
                     )
                 }
             }
@@ -532,24 +489,24 @@ fun LcdIconBadge(label: String, isActive: Boolean, activeColor: Color) {
     Box(
         modifier = Modifier
             .background(
-                if (isActive) activeColor.copy(alpha = 0.15f) else Color(0xFF1E293B).copy(alpha = 0.2f),
-                RoundedCornerShape(4.dp)
+                if (isActive) activeColor.copy(alpha = 0.15f) else Color(0xFF1E293B).copy(alpha = 0.1f),
+                RoundedCornerShape(6.dp)
             )
             .border(
                 1.dp,
-                if (isActive) activeColor.copy(alpha = 0.4f) else Color(0xFF334155).copy(alpha = 0.2f),
-                RoundedCornerShape(4.dp)
+                if (isActive) activeColor.copy(alpha = 0.3f) else Color(0xFF1E293B),
+                RoundedCornerShape(6.dp)
             )
-            .padding(horizontal = 6.dp, vertical = 2.dp)
+            .padding(horizontal = 8.dp, vertical = 3.dp)
     ) {
         Text(
             text = label,
             fontSize = 9.sp,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.Black,
             color = if (isActive) activeColor else Color(0xFF334155),
             style = TextStyle(
                 shadow = if (isActive) Shadow(
-                    color = activeColor.copy(alpha = 0.4f),
+                    color = activeColor.copy(alpha = 0.3f),
                     offset = Offset(0f, 0f),
                     blurRadius = 4f
                 ) else null
@@ -581,32 +538,40 @@ fun ConnectionCard(
     )
 
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(
-                BorderStroke(1.dp, Color(0xFF334155).copy(alpha = 0.3f)),
-                RoundedCornerShape(16.dp)
-            ),
-        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
-            containerColor = Color(0xFF1E293B).copy(alpha = 0.4f)
-        )
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+        ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text(text = title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
-            Text(text = subtitle, fontSize = 11.sp, color = Color(0xFF64748B))
+            Column {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
 
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // State indicator badge
+            // Connection Badge
             Row(
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier
-                    .background(Color(0xFF0F172A).copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                    .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.1f), RoundedCornerShape(8.dp))
                     .padding(horizontal = 8.dp, vertical = 4.dp)
             ) {
                 val badgeColor = when (state) {
@@ -620,42 +585,39 @@ fun ConnectionCard(
                         .alpha(if (isBusy) alphaAnimation else 1f)
                         .background(badgeColor, RoundedCornerShape(4.dp))
                 )
-                Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = state.name,
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White
+                    color = MaterialTheme.colorScheme.onSurface
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Action button
+            // Action Button
             if (isConnected || isBusy) {
                 Button(
                     onClick = onDisconnect,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFFEF4444).copy(alpha = 0.15f),
-                        contentColor = Color(0xFFF87171)
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer
                     ),
-                    border = BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.3f)),
-                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.2f)),
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(text = "Disconnect", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(text = "Disconnect", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                 }
             } else {
                 Button(
                     onClick = onConnect,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF3B82F6),
-                        contentColor = Color.White
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
                     ),
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(text = "Connect", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(text = "Connect", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -665,41 +627,41 @@ fun ConnectionCard(
 @Composable
 fun ConsoleLog(message: String) {
     Column(
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(
             text = "SYSTEM FEED",
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color(0xFF64748B),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.ExtraBold,
+            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
             letterSpacing = 1.sp
         )
-        Spacer(modifier = Modifier.height(6.dp))
         Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(96.dp)
-                .border(
-                    BorderStroke(1.dp, Color(0xFF1E293B)),
-                    RoundedCornerShape(12.dp)
-                ),
-            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(
-                containerColor = Color(0xFF070B13)
-            )
+                containerColor = Color(0xFF05080E) // Very deep terminal black
+            ),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
         ) {
+            val scrollState = rememberScrollState()
+            LaunchedEffect(message) {
+                scrollState.animateScrollTo(scrollState.maxValue)
+            }
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(12.dp)
-                    .verticalScroll(rememberScrollState())
+                    .fillMaxWidth()
+                    .height(110.dp)
+                    .padding(14.dp)
+                    .verticalScroll(scrollState)
             ) {
                 Text(
-                    text = "> $message",
+                    text = message,
                     style = TextStyle(
                         fontFamily = FontFamily.Monospace,
                         fontSize = 12.sp,
-                        color = Color(0xFF34D399) // Cyber green terminal
+                        color = Color(0xFF10B981) // Neon green terminal text
                     )
                 )
             }
